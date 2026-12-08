@@ -9,6 +9,10 @@ This extension supports snippets, hover-over, and syntax highlighting of Speech 
 - [Speech Markdown](#speech-markdown)
   - [Features](#features)
   - [Text-to-Speech (TTS) Features](#text-to-speech-tts-features)
+    - [Voice Profiles](#voice-profiles)
+    - [Writing and Speaking with Eye Tracking](#writing-and-speaking-with-eye-tracking)
+      - [Quick Start (Eye Tracking)](#quick-start-eye-tracking)
+      - [Dwell Selection with the Gaze Bridge](#dwell-selection-with-the-gaze-bridge)
     - [Example Files](#example-files)
     - [Speech Markdown Preview](#speech-markdown-preview)
     - [Speech Markdown Playback](#speech-markdown-playback)
@@ -25,7 +29,9 @@ This extension supports snippets, hover-over, and syntax highlighting of Speech 
     - [Output](#output)
     - [How to Configure Settings](#how-to-configure-settings)
   - [Development \& Running](#development--running)
+    - [Prerequisites](#prerequisites)
     - [Build and Run the Extension Locally](#build-and-run-the-extension-locally)
+    - [Package and Install as VSIX](#package-and-install-as-vsix)
     - [Demo: Running the Extension](#demo-running-the-extension)
     - [Running Commandline Tests](#running-commandline-tests)
       - [Run tests](#run-tests)
@@ -36,9 +42,9 @@ This extension supports snippets, hover-over, and syntax highlighting of Speech 
 - **Multi-Provider TTS Support:**
   - Amazon Polly, ElevenLabs (including audiotags e.g. ```[sarcastically]```, see [examples/elevenlabs_v3-model-audiotags.smd](examples/elevenlabs_v3-model-audiotags.smd)), OpenAI, Azure, SherpaOnnx, Google, PlayHT, IBM Watson, WitAI, SAPI (Windows), eSpeak NG, eSpeak NG WASM
 - **Voice Selection:**
-  - List and select available voices for the chosen provider. Voice selection is saved per provider.
+  - List and select available voices for the chosen provider. The selected voice is saved as a [voice profile](#voice-profiles) and kept across restarts.
 - **Provider Selection:**
-  - Easily switch between TTS providers via a quick pick menu or status bar button.
+  - Easily switch between TTS providers via a quick pick menu or status bar button. Choosing a provider continues with its voice list.
 - **Status Bar Integration:**
   - Quick access buttons for speaking text and selecting TTS provider.
   - Quick access button for listing and selecting available voices.
@@ -48,6 +54,56 @@ This extension supports snippets, hover-over, and syntax highlighting of Speech 
   - All major TTS features are accessible via keyboard shortcuts.
 
 ![TTS Provider & Voice Selection + Speak Demo](TTS_speakprovidergif.gif)
+
+### Voice Profiles
+
+A voice profile is a provider plus one of its voices, e.g. *Katja (Windows SAPI)* or *Rachel (ElevenLabs)*. All TTS features share the same profiles and the same active voice: the status bar, **Speak Text**, the diagnostics and the [eye tracking panel](#writing-and-speaking-with-eye-tracking).
+
+- **Add or remove voices:** `Speech Markdown: Add Voice` / `Remove Voice`, or **Select TTS Provider and Voice** in the status bar. Profiles are stored in `speechmarkdown.voiceProfiles`.
+- **All js-tts-wrapper engines:** ElevenLabs, Windows SAPI, Wit.ai, Azure, Amazon Polly, Google Cloud, IBM Watson, OpenAI, PlayHT and the other engines of [js-tts-wrapper](https://github.com/willwade/js-tts-wrapper). The provider list shows which ones still need credentials.
+- **Credentials** are stored in VS Code's SecretStorage, not in `settings.json`: `Speech Markdown: Set Credentials for Provider (Caregiver)`, or import a JSON file once with `Import Credentials from File` (see [data/eyeTracking/keys.example.json](data/eyeTracking/keys.example.json), delete the file afterwards). The existing `speechmarkdown.<provider>.*` settings still work as a fallback. To replace a wrong key, run the command again, use the **🔑 Credentials** button on the *Voice & Export* page of the panel, or click *Change credentials* in the error message that appears when a provider rejects the key.
+- **Tags per provider:** Speech Markdown is converted to SSML for providers that understand SSML. For ElevenLabs it is converted by speechmarkdown-js (`platform: "elevenlabs"`), whisper becomes `[whispers]`. For providers without SSML, tags are removed before speaking.
+- **Pauses work with every voice**, in both notations: `[12s]`, `[500ms]`, `[break:"strong"]` and the ElevenLabs tags `[short pause]`, `[pause]`, `[long pause]`. For SSML providers the ElevenLabs tags become `[break:"medium"]`, `[break:"strong"]` and `[break:"x-strong"]` (about 0.5 / 0.8 / 1.2 s, the values speechmarkdown-js uses for ElevenLabs). For ElevenLabs `eleven_v3`, which has no `<break>`, Speech Markdown pauses become the matching pause tag; for the v2 models pause tags become `<break time="…"/>` (pauses over 3 s are split).
+- **Windows SAPI:** the SSML gets the language of the voice (js-tts-wrapper always sends `xml:lang="en"`, so German voices would read with English pronunciation). This also covers voices that VoiceGarden registers as `en-US`.
+- **Cache and quotas:** generated audio is cached, so repeating a sentence costs nothing. Cloud providers count characters per month (`speechmarkdown.quotas`, defaults: Azure 500,000, ElevenLabs 10,000). Local providers are never counted.
+
+### Writing and Speaking with Eye Tracking
+
+For people who write and speak with an eye tracker (e.g. Tobii with Windows Eye Control) or another pointing device. Open the **Eye Tracking** panel (`Speech Markdown – Eye Tracking: Open Eye Tracking Panel`). It sits in the panel area because the keyboard needs the width. Every button returns the focus to the editor, so the Windows on-screen keyboard can be used at any time as well.
+
+- **Write:** large QWERTZ keyboard with automatic capitalization, six word suggestions and a ★ story bar with names and nouns that occur repeatedly in the current text. The prediction learns from what you write and from text files (`Import Text File into Lexicon`).
+- **Ghost text:** word, phrase and speaker suggestions as grey text directly in the editor, accepted with Tab (`speechmarkdown.eyeTracking.inlineSuggestions`).
+- **Phrases:** frequent sentences as large buttons.
+- **Voice & Export:** switch the voice with one click (the current sentence is spoken immediately), compare two voices A/B, see the quotas, export the whole document as MP3.
+- **Tags:** select words in a word strip and apply pauses, emphasis, rate, pitch, volume or ElevenLabs emotions without typing brackets. Tags that the active voice ignores are greyed out.
+- **Play:** sentence, paragraph or the whole document. Lines like `@Anna: Hello` switch the speaker (`speechmarkdown.eyeTracking.speakers` maps names to voice profiles).
+- **Rest:** one button locks the panel so that looking at it triggers nothing.
+- **Statistics:** keystroke saving rate (KSR) of the prediction, `Show Input Statistics (KSR)`.
+- **Dwell selection (optional):** with a Tobii eye tracker, buttons trigger when the gaze rests on them (default 0.8 s), without a click per key. See [Dwell Selection with the Gaze Bridge](#dwell-selection-with-the-gaze-bridge).
+
+The UI is available in English and German. Word list and phrases are German for now.
+
+#### Quick Start (Eye Tracking)
+
+1. **Install** the extension, see [Package and Install as VSIX](#package-and-install-as-vsix) (or press `F5` to try it in a development window).
+2. **Open the panel:** command `Speech Markdown – Eye Tracking: Open Eye Tracking Panel`. It opens in the bottom panel area; drag it larger if the keys are small.
+3. **Add a voice:** *Voice & Export* page → **＋ Voice** (or command `Speech Markdown: Add Voice`). Choose a provider, enter the credentials when asked and pick a voice. Windows SAPI needs no credentials, so it is a good first test.
+4. **Write and listen:** open or create a text document (**New** in the panel), type with the on-screen keyboard and press **▶ Sentence**.
+5. **Optional, dwell selection:** requires Windows and a Tobii eye tracker with the Tobii software installed. Run `Toggle Dwell Selection (Gaze Bridge)`, then click once into the panel so the gaze can be aligned. For fewer slips onto neighbouring keys, try `Toggle Keyboard Layout (Standard / Spaced)`.
+
+Wrong or expired key? Use **🔑 Credentials** on the *Voice & Export* page or the *Change credentials* button in the error message.
+
+#### Dwell Selection with the Gaze Bridge
+
+Windows Eye Control does not pass the gaze to other applications: every key in the panel needs a two-step selection (*Left click* on the launchpad, then the key). With dwell selection the panel knows the gaze itself:
+
+- `bridge/gazeBridge.ps1` reads gaze points through the **Tobii Stream Engine** (`tobii_stream_engine.dll`, installed with the Tobii software, 32 bit) and runs in the 32-bit Windows PowerShell. It works alongside Windows Eye Control.
+- The extension starts it while the panel is visible and `speechmarkdown.eyeTracking.dwell.enabled` is on (command *Toggle Dwell Selection (Gaze Bridge)*), and forwards the gaze to the panel only while VS Code is in the foreground.
+- Click once anywhere in the panel so it can align the gaze with its position on the screen. Resting the gaze on a button fills a bar; when it is full, the button triggers. Short slips (blinks, jitter up to 0.2 s) are tolerated, and a key triggers again only after the gaze has left it. In rest mode only *Continue* reacts.
+- **Secondary function by closing the left eye:** if only the right eye was open during the last 0.3 s before a button triggers, letters are typed in upper case and ⌫ deletes the whole word. The progress bar turns orange. If the eye was closed just before the end, the button waits up to 0.3 s. The tracker reports each eye separately (Stream Engine *gaze origin*); in a test with a Tobii Eye Tracker 4C, a closed left eye was detected in 98–100 % of the samples. Can be turned off with `dwell.winkAlternative`.
+- Settings: `dwell.time` (ms), `dwell.showGazePoint`, `dwell.dllDirectory`.
+- **Spaced layout** (`speechmarkdown.eyeTracking.layout: spaced`, command *Toggle Keyboard Layout*): larger gaps between keys (a third of the key height) so the gaze slips less often onto a neighbouring key. Shift and delete-word keys are left out (both via the left eye), the story bar is hidden and the status line moves next to *Rest*.
+- Gaze data is used live only and never stored, as required by the Tobii terms. Audio triggered by dwell may be blocked by the browser in the panel; it is then played by the extension instead.
 
 ### Example Files
 
@@ -123,6 +179,19 @@ Languages that support Speech Markdown syntax highlighting are:
 Hover over the mark up text for additional information.
 
 <img src="https://raw.githubusercontent.com/speechmarkdown/speechmarkdown-vscode/master/images/hoverover.png" width="80%" alt="Hover over example"/>
+
+### Speech Markdown Documents (.smd)
+
+Files with the extension `.smd` or `.speechmarkdown` open in the language mode "Speech Markdown". In these documents:
+
+- **IntelliSense** opens directly after typing `#[`, `(sometext)[`, `[` or `;` (no ctrl+space needed). After a single `[`, common ElevenLabs audio tags such as `laughs` or `whispers` are suggested as well.
+- **Hover** also explains ElevenLabs audio tags and break short forms like `[500ms]`; for pauses it shows what the selected provider gets.
+- **Diagnostics** report unknown modifiers (e.g. `(text)[emphsis:"strong"]`), a missing `]`, and ElevenLabs audio tags that have no effect with the selected TTS provider or ElevenLabs model. Disable with `speechmarkdown.diagnostics.enabled`.
+- **Syntax highlighting** colors Speech Markdown modifiers, short forms and breaks, and ElevenLabs audio tags such as `[laughs]` in their own color. Short forms need clear boundaries, so hyphenated words like `E-Mail-Adresse` stay plain text.
+- **Editor defaults** suited for prose: word wrap on, minimap off, no word-based suggestions, no highlighting of typographic quotes like „ “. Change them per language in the settings (`[speechmarkdown]`).
+- **Inlay hints** name the meaning of short forms such as `++text++` (strong emphasis), `-text-` (reduced emphasis) or `[500ms]` (pause). Disable with `speechmarkdown.inlayHints.enabled`.
+
+`.txt` and `.md` files are no longer opened as Speech Markdown, so plain text and Markdown keep their own features. To use Speech Markdown for such a file, pick "Speech Markdown" from the language mode in the status bar.
 
 ### Snippets
 
@@ -354,6 +423,14 @@ Once configured, IntelliSense works in JavaScript and TypeScript:
 | `extension.speechmarkdownpreview`        | Convert Speech Markdown to SSML (selection) | *(Command Palette)* |
 | `extension.speechmarkdownspeakpolly`     | Speak selected SSML (Amazon Polly)          | *(Command Palette)* |
 | `extension.speechmarkdownspeakpollyneural`| Speak selected SSML (Amazon Neural)         | *(Command Palette)* |
+| `speechmarkdown.addVoice` / `removeVoice` | Add or remove a voice profile              | *(Command Palette)* |
+| `speechmarkdown.setCredentials`          | Store credentials of a provider (SecretStorage) | *(Command Palette)* |
+| `speechmarkdown.importCredentials`       | Import credentials from a JSON file         | *(Command Palette)* |
+| `speechmarkdown.eyeTracking.showPanel`   | Open the eye tracking panel                 | *(Command Palette)* |
+| `speechmarkdown.eyeTracking.newDocument` | New Speech Markdown document                | *(Command Palette)* |
+| `speechmarkdown.eyeTracking.exportAudio` | Export the document as MP3 (with speakers)  | *(Command Palette)* |
+| `speechmarkdown.eyeTracking.importLexicon` | Learn words from a text file              | *(Command Palette)* |
+| `speechmarkdown.eyeTracking.showStats` / `resetStats` | Show or reset the input statistics (KSR) | *(Command Palette)* |
 
 > **Tip:** All commands are available from the Command Palette (`Ctrl+Shift+P`).
 
@@ -397,11 +474,26 @@ Set these in your VS Code settings (Settings UI or `settings.json`):
 | **SherpaOnnx Token**             | SherpaOnnx token                                   |
 | **SherpaOnnx Voice**             | Voice for SherpaOnnx TTS                           |
 
+> **Note:** Credentials entered with `Speech Markdown: Set Credentials for Provider` are kept in SecretStorage and take precedence over these settings. The setting **TTS Provider** (`speechmarkdown.ttsProvider`) is deprecated: provider and voice are chosen as [voice profiles](#voice-profiles).
+
+### Voice Profiles and Eye Tracking
+
+| Setting                                        | Description / Example Value |
+|------------------------------------------------|-----------------------------|
+| `speechmarkdown.voiceProfiles`                 | List of `{ id, label, provider, voice, lang }`, easiest to edit with *Add Voice* |
+| `speechmarkdown.defaultVoiceProfile`           | Profile that is active on first start |
+| `speechmarkdown.quotas`                        | Monthly character limit per provider, e.g. `{ "witai": 100000 }` |
+| `speechmarkdown.eyeTracking.speakers`          | Speaker names for `@Name:` lines → profile ID, e.g. `{ "Anna": "azure-katja" }` |
+| `speechmarkdown.eyeTracking.autoSpace`         | Insert a space after accepting a word (default: on) |
+| `speechmarkdown.eyeTracking.inlineSuggestions` | Ghost text suggestions in the editor (default: on) |
+
+Settings of the former standalone extension *Prosody Eye* (`prosodyEye.*`) are taken over once.
+
 ### Output
 
 | Setting (UI Name)    | Description / Example Value                        |
 |---------------------|----------------------------------------------------|
-| **Output Directory** | Directory to save generated audio files (default: `~/tts-output`) |
+| **Output Directory** | Directory to save generated audio files (default: `~/tts-output`). The MP3 export of the eye tracking panel uses it too (default: next to the document). |
 
 ---
 
@@ -429,6 +521,12 @@ You can access the SpeechMarkdown extension settings in several ways:
 
 ## Development & Running
 
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) (LTS) and npm
+- Visual Studio Code 1.98 or newer
+- For dwell selection only: Windows, a Tobii eye tracker and the Tobii software (it installs the 32-bit `tobii_stream_engine.dll` used by the gaze bridge)
+
 ### Build and Run the Extension Locally
 
 1. **Install dependencies:**
@@ -442,6 +540,19 @@ You can access the SpeechMarkdown extension settings in several ways:
      ```sh
      npm run webpack
      ```
+
+### Package and Install as VSIX
+
+`F5` starts a separate development window. To use the extension in your normal VS Code:
+
+```sh
+npm install
+npm run package
+code --install-extension speechmarkdown-vscode-0.0.22.vsix --force
+```
+
+Then reload VS Code (`Developer: Reload Window`). The file name contains the version from `package.json`. Instead of the last command you can also use *Extensions* view → `…` → *Install from VSIX…*.
+
 ### Demo: Running the Extension
 
 ![Running the Extension Demo](runningextension.gif)
@@ -460,9 +571,17 @@ The folder ```test/src/``` contains several tests with different TTS providers u
 2. Run a single test:
 ```node test/src/node test/src/test-simple-smd.js```
 
+Unit tests of the eye tracking features (prediction, tags, providers, WAV to MP3), no API keys needed:
+```npm run test:eye```
+
 ## Accessibility
 
 - All major commands are accessible via keyboard shortcuts.
 - Status bar buttons are screen reader friendly.
 - Quick pick menus for provider and voice selection.
+- Writing and speaking without a physical keyboard: the [eye tracking panel](#writing-and-speaking-with-eye-tracking) works with eye trackers, head mice and other pointing devices.
+
+## Third-Party Notices
+
+- [lamejs](https://github.com/zhuker/lamejs) (LGPL-3.0) converts WAV output (e.g. Windows SAPI) to MP3. It is shipped unchanged as a separate file in `dist/lamejs/` and loaded at runtime.
 

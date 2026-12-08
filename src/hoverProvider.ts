@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { hoverInfoArr, SPModifierType } from "./hoverInfo";
+import { audioTagHover, audioTagCompletions } from "./languageFeatures";
 
 
 export class JSHoverProvider
@@ -37,6 +38,11 @@ provideHover(
 	  let hoverRet: vscode.Hover = new vscode.Hover(foundInfo.GetMarkdown());
 	  return hoverRet;
 	}
+
+	// ElevenLabs audio tags and break short forms like [500ms]; only in .smd documents, not in code
+	if (document.languageId === "speechmarkdown") {
+	  return audioTagHover(line.text.substring(openBracket + 1, endBracket));
+	}
   }
 
   return null;
@@ -72,9 +78,13 @@ provideCompletionItems(
 			snippetItems =  getModifiers(SPModifierType.Short);
 		}
 
-		else if(foundText === " [")
+		else if(/(^|\s)\[$/.test(line.text.substring(0, index)))
 		{
-			snippetItems =  getModifiers(SPModifierType.SingleBracket);			
+			snippetItems =  getModifiers(SPModifierType.SingleBracket);
+			if (document.languageId === "speechmarkdown") {
+				// VS Code often auto-closes "[" with "]": then do not insert a second one
+				snippetItems = snippetItems.concat(audioTagCompletions(line.text.charAt(index) === "]"));
+			}
 		}
 		else
 		{

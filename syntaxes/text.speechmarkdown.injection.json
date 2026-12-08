@@ -6,7 +6,8 @@
     "source.json string",
     "source.ts string",
     "source.yaml string",
-    "text.yaml.jinja string"
+    "text.yaml.jinja string",
+    "L:text.speechmarkdown"
   ],
 
   "patterns": [{ "include": "#smd-expressions" }],
@@ -106,7 +107,7 @@
     },
     "section-emphasis-shorthand-none-expression": {
       "name": "meta.section.emphasisshorthand.none.speechmarkdown",
-      "match": "([~])([^[~]]+)([~])",
+      "match": "(?<![\\w~])(~)([^\\s~](?:[^~\\n]*[^\\s~])?)(~)(?![\\w~])",
       "captures": {
         "1": { "name": "meta.embedded.meta.brace.speechmarkdown.open" },
         "2": { "name": "string" },
@@ -115,7 +116,7 @@
     },
     "section-emphasis-shorthand-strong-expression": {
       "name": "meta.section.emphasisshorthand.strong.speechmarkdown",
-      "match": "([+]{2})([^[+]{2}]+)([+]{2})",
+      "match": "(?<![\\w+])(\\+\\+)([^\\s+](?:[^+\\n]*[^\\s+])?)(\\+\\+)(?![\\w+])",
       "captures": {
         "1": { "name": "meta.embedded.meta.brace.speechmarkdown.open" },
         "2": { "name": "string" },
@@ -124,7 +125,7 @@
     },
     "section-emphasis-shorthand-reduced-expression": {
       "name": "meta.section.emphasisshorthand.reduced.speechmarkdown",
-      "match": "([-])([^-]+)([-])",
+      "match": "(?<![\\w-])(-)([^\\s-](?:[^-\\n]*[^\\s-])?)(-)(?![\\w-])",
       "captures": {
         "1": { "name": "meta.embedded.meta.brace.speechmarkdown.open" },
         "2": { "name": "string" },
@@ -133,7 +134,7 @@
     },
     "section-emphasis-shorthand-moderate-expression": {
       "name": "meta.section.emphasisshorthand.moderate.speechmarkdown",
-      "match": "([+])([^+]+)([+])",
+      "match": "(?<![\\w+])(\\+)([^\\s+](?:[^+\\n]*[^\\s+])?)(\\+)(?![\\w+])",
       "captures": {
         "1": { "name": "meta.embedded.meta.brace.speechmarkdown.open" },
         "2": { "name": "string" },

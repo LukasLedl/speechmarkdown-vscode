@@ -1,0 +1,133 @@
+:root {
+  --u: 84px;
+  --bg: #12161c; --panel: #1a2029; --key: #283243; --key-mod: #34415a;
+  --text: #f3f6fa; --muted: #98a6b8;
+  --pred: #2fd0b5; --pred-ink: #04231e;
+  --tag: #ffb347; --tag-ink: #2b1a00; --el: #b9a6ff; --story: #8fd6a4; --story-ink: #06240f;
+  --bad: #ff7a7a; --ok: #7ee2a8;
+  --gap: 8px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); height: 100%; }
+body { padding: 8px; font-size: calc(var(--u) * 0.26); overflow: hidden; display: flex; flex-direction: column; }
+#app { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.top, .tabs, .foot { flex: none; }
+.content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.page { padding-bottom: 2px; }
+.foot { display: flex; align-items: center; min-height: calc(var(--u) * 0.36); margin-top: 4px; }
+button {
+  font: inherit; color: var(--text); background: var(--key);
+  border: 3px solid transparent; border-radius: 14px; cursor: pointer;
+  min-height: calc(var(--u) * 0.8); padding: 0 calc(var(--u) * 0.25);
+}
+button:hover { border-color: #fff; }               /* shows the gaze target, does not trigger anything */
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+button.hit { background: #fff !important; color: #000 !important; transform: scale(0.97); }
+[hidden] { display: none !important; }
+
+.top { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; margin-bottom: var(--gap); }
+.act { background: var(--key-mod); font-weight: 600; }
+.act.speak { background: #2d6a5a; }
+.act.stop { background: #7a3340; }
+.act.warn { background: #6b4a1f; }
+.act.small { min-width: calc(var(--u) * 0.8); padding: 0; }
+.rest-btn { margin-left: auto; }
+.chip { background: var(--panel); border: 3px solid var(--key-mod); font-weight: 600; }
+.chip.hot { border-color: var(--bad); }
+.status { flex: 1 1 auto; color: var(--muted); font-size: 0.85em; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status.warn { color: var(--tag); } .status.err { color: var(--bad); } .status.ok { color: var(--muted); }
+
+.tabs { display: flex; gap: var(--gap); margin-bottom: var(--gap); }
+.tab { flex: 1; background: var(--panel); font-weight: 600; }
+.tab.on { background: #fff; color: #0c1117; }
+
+/* Prediction */
+.sugbar { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+.sug { background: var(--pred); color: var(--pred-ink); font-weight: 700; min-height: calc(var(--u) * 0.95); font-size: 1.05em; overflow: hidden; text-overflow: ellipsis; }
+.sug.empty { background: var(--panel); }
+
+/* Keyboard */
+.storybar { display: grid; grid-template-columns: calc(var(--u) * 0.5) repeat(5, 1fr); gap: var(--gap); margin-bottom: var(--gap); align-items: stretch; }
+.storylabel { display: flex; align-items: center; justify-content: center; color: var(--story-ink); background: var(--story); border-radius: 12px; font-size: 1.1em; }
+.story { background: var(--story); color: var(--story-ink); font-weight: 700; min-height: calc(var(--u) * 0.8); font-size: 1.05em; overflow: hidden; text-overflow: ellipsis; }
+.story.empty { background: var(--panel); }
+.kb { display: grid; gap: var(--gap); }
+.row { display: grid; grid-template-columns: repeat(11, 1fr); gap: var(--gap); }
+.key { min-height: var(--u); padding: 0; font-size: 1.25em; font-weight: 600; }
+.key.mod { background: var(--key-mod); font-size: 0.9em; }
+.key.shift.on { background: #fff; color: #0c1117; }
+.key.space { grid-column: span 4; }
+.key.enter { grid-column: span 2; }
+
+/* Grid pages */
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.phrase { min-height: var(--u); text-align: left; font-size: 1.1em; }
+.nav { display: flex; align-items: center; justify-content: space-between; margin-top: var(--gap); }
+.pg, .hint { color: var(--muted); }
+
+.profile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: calc(var(--u) * 1.4); text-align: left; background: var(--panel); border-color: var(--key-mod); }
+.profile.on { border-color: var(--pred); }
+.profile small { color: var(--muted); }
+.profile em { font-style: normal; color: var(--pred); font-weight: 700; }
+.actions { display: flex; gap: var(--gap); margin: var(--gap) 0; flex-wrap: wrap; }
+.big { min-height: calc(var(--u) * 0.95); font-weight: 600; }
+.big.primary { background: var(--pred); color: var(--pred-ink); }
+.quota { display: grid; gap: 10px; margin-top: 12px; }
+.qrow span { color: var(--muted); }
+.qrow.hot span { color: var(--bad); }
+.bar { height: 12px; border-radius: 6px; background: var(--panel); margin-top: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--pred); }
+.qrow.hot .bar i { background: var(--bad); }
+
+/* Tags */
+.strip { display: flex; flex-wrap: wrap; gap: var(--gap); padding: var(--gap); background: var(--panel); border-radius: 14px; min-height: calc(var(--u) * 1.1); align-items: center; }
+.tok { background: var(--key); font-size: 1.1em; min-height: calc(var(--u) * 0.85); }
+.tok.on { background: var(--tag); color: var(--tag-ink); font-weight: 700; }
+.quick, .cats { display: flex; flex-wrap: wrap; gap: var(--gap); margin: var(--gap) 0; }
+.cat { background: var(--panel); }
+.cat.on { background: #fff; color: #0c1117; }
+.tag { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--tag); color: var(--tag-ink); font-weight: 700; min-height: calc(var(--u) * 1.3); }
+.tag .ic { font-size: 1.6em; line-height: 1; }
+.tag small { font-weight: 500; opacity: 0.75; }
+.tag.el { background: var(--el); }
+.tag.off { background: var(--panel); color: var(--muted); border: 3px dashed var(--key-mod); }
+
+/* Rest mode */
+.rest { display: none; }
+body.is-rest .rest { position: fixed; inset: 0; background: rgba(8, 10, 14, 0.96); z-index: 10; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; }
+.wake { min-height: calc(var(--u) * 1.6); min-width: calc(var(--u) * 5); font-size: 1.4em; font-weight: 700; background: #fff; color: #0c1117; }
+
+/* 'Spaced' layout: larger gaps between keys so the gaze does not slip onto the neighbouring key.
+   The gap grows with the key size (a third of the key height). */
+body.layout-spaced .kb, body.layout-spaced .row, body.layout-spaced .sugbar { gap: calc(var(--u) * 0.33); }
+body.layout-spaced .sugbar { margin-bottom: calc(var(--u) * 0.33); }
+.key.space.wide { grid-column: span 5; }
+.keygap { visibility: hidden; }
+/* Status line at the top next to 'Rest': takes the free space, shortens long messages with … */
+.top .status { flex: 1 1 0; min-width: calc(var(--u) * 3); text-align: right; }
+/* Long voice names ("Microsoft Hedda Desktop (Windows SAPI)") are shortened with … instead of wrapping the bar:
+   otherwise "Rest" slips into a second row and all keys below it move */
+body.layout-spaced .top { flex-wrap: nowrap; }
+/* The voice name gives up space for the status message: at most about 3 key widths, if needed only "🎙 Microsoft…" */
+.top .chip { flex: 0 1 auto; max-width: calc(var(--u) * 3.2); min-width: calc(var(--u) * 1.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* All other buttons of the bar keep their width (icon and word stay side by side) */
+.top > button:not(.chip) { flex-shrink: 0; white-space: nowrap; }
+
+/* Dwell selection: progress bar at the bottom of the looked-at button, gaze point as a ring */
+button { position: relative; overflow: hidden; }
+button.dwelling::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 8px;
+  width: calc(var(--dwell, 0) * 100%); background: #fff; opacity: 0.85; pointer-events: none;
+}
+/* Secondary function (left eye closed): orange, slightly taller bar */
+button.dwell-alt::after { background: var(--tag); height: 12px; opacity: 1; }
+.gazedot {
+  position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid var(--pred); background: rgba(47, 208, 181, 0.15);
+  pointer-events: none; z-index: 20;
+}
+
+@media (prefers-reduced-motion: no-preference) { button { transition: background 0.12s; } }

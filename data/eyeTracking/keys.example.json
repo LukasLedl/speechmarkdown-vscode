@@ -1,0 +1,5 @@
+{
+  "elevenlabs": { "apiKey": "YOUR_ELEVENLABS_API_KEY" },
+  "witai": { "token": "YOUR_WITAI_SERVER_ACCESS_TOKEN" },
+  "azure": { "subscriptionKey": "YOUR_AZURE_SPEECH_KEY", "region": "westeurope" }
+}

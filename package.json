@@ -81,7 +81,8 @@
             "espeak-wasm"
           ],
           "default": "polly",
-          "description": "Default TTS Provider"
+          "description": "Default TTS Provider",
+          "markdownDeprecationMessage": "%config.ttsProvider.deprecated%"
         },
         "speechmarkdown.outputDir": {
           "type": "string",
@@ -211,6 +212,179 @@
           "type": "string",
           "default": "gpt-4o-mini-tts",
           "description": "TTS model to use (e.g., gpt-4o-mini-tts)"
+        },
+        "speechmarkdown.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report unknown modifiers, missing brackets and ElevenLabs audio tags that the selected TTS provider ignores (Speech Markdown documents only)."
+        },
+        "speechmarkdown.inlayHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inlay hints for Speech Markdown short forms like ++text++ or [500ms]."
+        },
+        "speechmarkdown.eyeTracking.speakers": {
+          "type": "object",
+          "default": {
+            "Anna": "azure-katja",
+            "Ben": "azure-conrad"
+          },
+          "description": "%config.eyeTracking.speakers%"
+        },
+        "speechmarkdown.eyeTracking.autoSpace": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.eyeTracking.autoSpace%"
+        },
+        "speechmarkdown.eyeTracking.inlineSuggestions": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.eyeTracking.inlineSuggestions%"
+        },
+        "speechmarkdown.voiceProfiles": {
+          "type": "array",
+          "description": "%config.voiceProfiles%",
+          "default": [
+            {
+              "id": "sapi-hedda",
+              "label": "Hedda (Windows)",
+              "provider": "sapi",
+              "voice": "TTS_MS_DE-DE_HEDDA_11.0",
+              "lang": "de-DE"
+            },
+            {
+              "id": "azure-katja",
+              "label": "Katja (Azure)",
+              "provider": "azure",
+              "voice": "de-DE-KatjaNeural",
+              "lang": "de-DE"
+            },
+            {
+              "id": "azure-conrad",
+              "label": "Conrad (Azure)",
+              "provider": "azure",
+              "voice": "de-DE-ConradNeural",
+              "lang": "de-DE"
+            },
+            {
+              "id": "eleven-ausdruck",
+              "label": "Ausdruck (ElevenLabs)",
+              "provider": "elevenlabs",
+              "voice": "JBFqnCBsd6RMkjVDRZzb",
+              "lang": "de"
+            }
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "provider",
+              "voice"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "elevenlabs",
+                  "sapi",
+                  "witai",
+                  "azure",
+                  "polly",
+                  "google",
+                  "watson",
+                  "cerevoice",
+                  "openai",
+                  "playht",
+                  "cartesia",
+                  "deepgram",
+                  "fishaudio",
+                  "gemini",
+                  "hume",
+                  "mistral",
+                  "modelslab",
+                  "murf",
+                  "resemble",
+                  "unrealspeech",
+                  "upliftai",
+                  "xai",
+                  "espeak",
+                  "espeak-wasm",
+                  "sherpaonnx",
+                  "sherpaonnx-wasm"
+                ]
+              },
+              "voice": {
+                "type": "string",
+                "description": "%config.voiceProfiles.voice%"
+              },
+              "lang": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "speechmarkdown.defaultVoiceProfile": {
+          "type": "string",
+          "default": "sapi-hedda",
+          "description": "%config.defaultVoiceProfile%"
+        },
+        "speechmarkdown.quotas": {
+          "type": "object",
+          "default": {
+            "azure": 500000,
+            "elevenlabs": 10000
+          },
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "%config.quotas%"
+        },
+        "speechmarkdown.eyeTracking.dwell.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.eyeTracking.dwell.enabled%"
+        },
+        "speechmarkdown.eyeTracking.dwell.time": {
+          "type": "number",
+          "default": 800,
+          "minimum": 300,
+          "maximum": 3000,
+          "description": "%config.eyeTracking.dwell.time%"
+        },
+        "speechmarkdown.eyeTracking.dwell.showGazePoint": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.eyeTracking.dwell.showGazePoint%"
+        },
+        "speechmarkdown.eyeTracking.dwell.dllDirectory": {
+          "type": "string",
+          "default": "",
+          "description": "%config.eyeTracking.dwell.dllDirectory%"
+        },
+        "speechmarkdown.eyeTracking.dwell.winkAlternative": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.eyeTracking.dwell.winkAlternative%"
+        },
+        "speechmarkdown.eyeTracking.layout": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "spaced"
+          ],
+          "default": "standard",
+          "enumDescriptions": [
+            "%config.eyeTracking.layout.standard%",
+            "%config.eyeTracking.layout.spaced%"
+          ],
+          "description": "%config.eyeTracking.layout%"
         }
       }
     },
@@ -255,6 +429,11 @@
         "category": "Speech Markdown"
       },
       {
+        "command": "speechmarkdown.selectTTSProvider",
+        "title": "%command.selectTTSProvider%",
+        "category": "Speech Markdown"
+      },
+      {
         "command": "extension.speechmarkdown2SSML",
         "title": "Convert Speech Markdown to SSML",
         "category": "Speech Markdown"
@@ -263,6 +442,66 @@
         "command": "speechmarkdown.listVoices",
         "title": "List Voices of TTS Provider",
         "category": "Speech Markdown"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.showPanel",
+        "title": "%command.eyeTracking.showPanel%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.newDocument",
+        "title": "%command.eyeTracking.newDocument%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.importCredentials",
+        "title": "%command.importCredentials%",
+        "category": "Speech Markdown"
+      },
+      {
+        "command": "speechmarkdown.setCredentials",
+        "title": "%command.setCredentials%",
+        "category": "Speech Markdown"
+      },
+      {
+        "command": "speechmarkdown.addVoice",
+        "title": "%command.addVoice%",
+        "category": "Speech Markdown"
+      },
+      {
+        "command": "speechmarkdown.removeVoice",
+        "title": "%command.removeVoice%",
+        "category": "Speech Markdown"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.exportAudio",
+        "title": "%command.eyeTracking.exportAudio%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.importLexicon",
+        "title": "%command.eyeTracking.importLexicon%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.showStats",
+        "title": "%command.eyeTracking.showStats%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.resetStats",
+        "title": "%command.eyeTracking.resetStats%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.toggleDwell",
+        "title": "%command.eyeTracking.toggleDwell%",
+        "category": "%eyeTracking.category%"
+      },
+      {
+        "command": "speechmarkdown.eyeTracking.toggleLayout",
+        "title": "%command.eyeTracking.toggleLayout%",
+        "category": "%eyeTracking.category%"
       }
     ],
     "menus": {
@@ -282,9 +521,7 @@
         ],
         "extensions": [
           ".smd",
-          ".speechmarkdown",
-          ".txt",
-          ".md"
+          ".speechmarkdown"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -303,10 +540,45 @@
           "source.json",
           "source.yaml",
           "text.yaml.jinja",
-          "source.ts"
+          "source.ts",
+          "text.speechmarkdown"
+        ]
+      },
+      {
+        "path": "./syntaxes/text.speechmarkdown.audiotags.json",
+        "scopeName": "text.speechmarkdown.audiotags",
+        "injectTo": [
+          "text.speechmarkdown"
         ]
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "[speechmarkdown]": {
+        "editor.wordWrap": "on",
+        "editor.minimap.enabled": false,
+        "editor.wordBasedSuggestions": "off",
+        "editor.unicodeHighlight.ambiguousCharacters": false
+      }
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "speechmarkdownEyeTracking",
+          "title": "%eyeTracking.viewName%",
+          "icon": "media/eyeTracking/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "speechmarkdownEyeTracking": [
+        {
+          "type": "webview",
+          "id": "speechmarkdown.eyeTracking.panel",
+          "name": "%eyeTracking.viewName%",
+          "icon": "media/eyeTracking/icon.svg"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "webpack --mode production",
@@ -315,7 +587,8 @@
     "test-compile": "tsc -p ./",
     "build-watch": "tsc --watch",
     "build": "tsc",
-    "package": "npx vsce package --no-dependencies"
+    "package": "npx vsce package --no-dependencies",
+    "test:eye": "npx tsx test/eyeTracking/logic.test.ts"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -330,6 +603,7 @@
     "@vscode/vsce": "^3.6.2",
     "eslint": "^9.24.0",
     "ts-loader": "^9.5.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.2",
     "webpack": "^5.98.0",
     "webpack-cli": "^6.0.1"
@@ -343,9 +617,7 @@
       ],
       "extensions": [
         ".smd",
-        ".speechmarkdown",
-        ".txt",
-        ".md"
+        ".speechmarkdown"
       ],
       "configuration": "./language-configuration.json"
     }
@@ -381,5 +653,6 @@
     "text2wav": "^0.0.14",
     "tmp": "^0.2.3",
     "utf-8-validate": "^5.0.10"
-  }
+  },
+  "l10n": "./l10n"
 }

@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+- Hover and IntelliSense in Speech Markdown documents (.smd), triggered by `[` and `;`
+- Hover and completion for ElevenLabs audio tags and break short forms
+- Diagnostics: unknown modifiers, missing `]`, audio tags the selected provider ignores
+- Inlay hints for short forms (`++text++`, `+text+`, `~text~`, `-text-`, `[500ms]`)
+- `.txt` and `.md` files are no longer associated with Speech Markdown
+- Syntax highlighting of Speech Markdown and ElevenLabs audio tags in .smd documents
+- Emphasis short forms (`++`, `+`, `~`, `-`) need word boundaries: no more false matches in `E-Mail-Adresse`
+- Editor defaults for Speech Markdown documents (word wrap, no minimap, no word-based suggestions)
+- Eye tracking panel: on-screen keyboard with word and phrase prediction, story bar, rest mode, tag buttons,
+  playback of sentence/paragraph/document, speaker lines (`@Name:`), MP3 export and keystroke saving rate
+- Ghost text (inline suggestions) for words, phrases and speakers
+- Voice profiles (provider + voice) shared by status bar, Speak Text, diagnostics and the eye tracking panel;
+  the selected voice is kept across restarts
+- All js-tts-wrapper engines; credentials in SecretStorage with the `speechmarkdown.<provider>.*` settings as fallback
+- Audio cache and monthly quotas per provider; WAV output is converted to MP3 (lamejs)
+- Windows SAPI speaks with the language of the voice instead of `xml:lang="en"`
+- `.ssml` files are sent as raw SSML by Speak Text
+- `speechmarkdown.ttsProvider` is deprecated and no longer written on startup
+- English UI with German translation for the new features
+- Dwell selection in the eye tracking panel: a gaze bridge reads Tobii gaze points via the Tobii Stream Engine,
+  buttons trigger by resting the gaze on them (no click per key)
+- Dwell secondary function: closing the left eye types upper case letters and makes ⌫ delete a word
+- Spaced keyboard layout for dwell selection (larger gaps, fewer keys, status in the top bar)
+- Pauses are interchangeable: `[12s]`, `[break:"strong"]` work with ElevenLabs (via speechmarkdown-js),
+  `[short pause]`, `[pause]`, `[long pause]` work with SSML providers; eleven_v3 gets pause tags, v2 models `<break>`
+- Rejected or missing credentials: the error offers *Change credentials*, Add Voice checks the credentials with the provider first
+  (some providers, e.g. Mistral, list their voices without a request) and retries after the change;
+  new *Credentials* button on the Voice & Export page of the eye tracking panel
+
 ## [0.0.15] - 2024-04-27
 - Added new Polly voices to snippets
 - Supported VoiceId mappings for AWS Polly client

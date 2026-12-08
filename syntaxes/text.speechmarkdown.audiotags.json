@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "text.speechmarkdown.audiotags",
+  "injectionSelector": "L:text.speechmarkdown -meta.modifier -meta.section -meta.break",
+  "patterns": [{ "include": "#audio-tag" }],
+  "repository": {
+    "audio-tag": {
+      "comment": "ElevenLabs audio tags like [laughs] or [short pause]. Speech Markdown modifiers after ')' or '#' and breaks like [500ms] are left to the main grammar.",
+      "name": "meta.audiotag.speechmarkdown",
+      "match": "(?<![)#!\\w])(\\[)([a-z][a-z '-]*)(\\])",
+      "captures": {
+        "1": { "name": "punctuation.definition.tag.begin.speechmarkdown" },
+        "2": { "name": "entity.name.tag.audiotag.speechmarkdown" },
+        "3": { "name": "punctuation.definition.tag.end.speechmarkdown" }
+      }
+    }
+  }
+}

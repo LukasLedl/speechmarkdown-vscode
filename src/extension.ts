@@ -1,17 +1,20 @@
 import * as vscode from "vscode";
 import { JSHoverProvider } from "./hoverProvider";
+import { registerLanguageFeatures } from "./languageFeatures";
 import { SMLTextWriter } from "./smdOutputProvider";
+import { registerEyeTracking } from "./eyeTracking/panel";
+import { migrateProsodyEyeSettings } from "./eyeTracking/migrate";
+import { Voices } from "./tts/voices";
+import { CredentialsError } from "./tts/tts";
 
 // Enable SpeechMarkdown globally, although should be enabled by default already.
 import { SpeechMarkdown } from "js-tts-wrapper";
 SpeechMarkdown.configureSpeechMarkdown({ enabled: true });
 
-import {
-  createTTSClient
-} from "js-tts-wrapper";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { play } from "sound-play";
 
 /**
  * Resolves a path that may contain ~ (Unix home) or %USERPROFILE% (Windows) variables
@@ -44,67 +47,11 @@ function resolvePath(inputPath: string): string {
 }
 
 
-const providers = [
-  { label: "Amazon Polly (online, SSML)", value: "polly" },
-  { label: "ElevenLabs (online, AI Voices)", value: "elevenlabs" },
-  { label: "OpenAI (online, AI Voices)", value: "openai" },
-  { label: "Microsoft Azure (online, SSML)", value: "azure" },
-  { label: "SherpaOnnx (Offline)", value: "sherpaonnx" },
-  { label: "Google Cloud TTS (online)", value: "google" },
-  { label: "PlayHT (online, AI Voices)", value: "playht" },
-  { label: "IBM Watson (online)", value: "watson" },
-  { label: "WitAI (online, SSML)", value: "witai" },
-  { label: "SAPI Windows (offline, SSML)", value: "sapi" },
-  { label: "eSpeak NG (offline, SSML)", value: "espeak" },
-  { label: "eSpeak NG WASM (offline, SSML)", value: "espeak-wasm" }
-];
-const defaultProvider = providers[0];
-
-if (!vscode.workspace.getConfiguration("speechmarkdown").get<string>("ttsProvider")) {
-  vscode.workspace.getConfiguration("speechmarkdown").update("ttsProvider", defaultProvider.value, vscode.ConfigurationTarget.Global);
-}
-
-var selectedVoices: { [x: string]: string; }={};
-
-function getProviderId() {
-  const providerId = vscode.workspace.getConfiguration("speechmarkdown").get<string>("ttsProvider");
-  return providers.find(p => p.value === providerId)?.value || defaultProvider.value;
-}
-
-async function setProviderId(providerId: string) {
-  await vscode.workspace.getConfiguration("speechmarkdown").update("ttsProvider", providerId, vscode.ConfigurationTarget.Global);
-}
-
-function getProviderLabel() {
-  const providerId = getProviderId();
-  return providers.find(p => p.value === providerId)?.label;
-}
-
-async function setVoiceId(voiceId: string, voiceLabel: string) {
-  console.log(`setVoiceId: voiceId: ${voiceId}, voiceLabel: ${voiceLabel}`);
-  const providerId=getProviderId();
-  selectedVoices[`${providerId}.voice.id`]=voiceId;
-  selectedVoices[`${providerId}.voice.label`]=voiceLabel;
-}
-
-function getVoiceId() {    
-  const providerId = getProviderId();
-  const voiceId = selectedVoices[`${providerId}.voice.id`] || undefined;
-  console.log(`getVoiceId: providerId: ${providerId}, voiceId: ${voiceId}`);
-
-  return voiceId; 
-}
-
-function getVoiceLabel() {
-  const providerId = getProviderId();
-  var voiceLabel=selectedVoices[`${providerId}.voice.label`] || "voice not set";   
-  console.log(`getVoiceId: providerId: ${providerId}, voiceLabel ${voiceLabel}`);
-  return voiceLabel;
-}
-
 const tts_out_dir = "tts-output";
 export function activate(context: vscode.ExtensionContext) {
   const jsCentralProvider = new JSHoverProvider();
+  // Voice profiles (provider + voice) and the active voice, shared by status bar, Speak Text and eye tracking panel
+  const voices = new Voices(context);
 
   context.subscriptions.push(
     vscode.commands.registerCommand("speechmarkdown.speakText", async () => {
@@ -138,6 +85,13 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.languages.registerHoverProvider(lang, jsCentralProvider));
     context.subscriptions.push(vscode.languages.registerCompletionItemProvider(lang, jsCentralProvider));
   });
+  // Speech Markdown documents (.smd): suggestions open directly after "[" and ";"
+  context.subscriptions.push(vscode.languages.registerHoverProvider("speechmarkdown", jsCentralProvider));
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider("speechmarkdown", jsCentralProvider, "[", ";"));
+  const languageApi = registerLanguageFeatures(context);
+  // Writing and speaking with eye tracking: on-screen keyboard panel, word prediction, voice profiles
+  registerEyeTracking(context, voices, info => languageApi.setActiveProvider(info));
+  void migrateProsodyEyeSettings(context);
 
   const ssmlBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 101);
   ssmlBtn.text = '$(file-sound) SSML Conversion';
@@ -156,81 +110,31 @@ export function activate(context: vscode.ExtensionContext) {
   const providerBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
   providerBtn.command = "speechmarkdown.selectTTSProvider";
   providerBtn.tooltip = "Select TTS Provider (Ctrl+Alt+P  or F9)";
-  
-  function updateProviderButton() {
-    providerBtn.text = `$(gear) ${getProviderLabel()}`;
-  }
   providerBtn.show();
   context.subscriptions.push(providerBtn);
 
   const listVoicesBtn = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 98);
-  listVoicesBtn.text = '$(megaphone) List Voices';
   listVoicesBtn.command = "speechmarkdown.listVoices";
   listVoicesBtn.tooltip = "List and select available voices (Ctrl+Alt+L or F10)";
-
-  function updateVoiceButton() {
-    //console.log(`Current TTS Provider: ${provider}, Voice: ${voice}`);
-    listVoicesBtn.text = `$(person) ${getVoiceLabel()}`;
-  }
-
   listVoicesBtn.show();
   context.subscriptions.push(listVoicesBtn);
 
-  updateProviderButton();
-  updateVoiceButton();
+  function updateButtons() {
+    const profile = voices.profile();
+    providerBtn.text = `$(gear) ${profile ? voices.label(profile.provider) : "no provider"}`;
+    listVoicesBtn.text = `$(person) ${profile?.label ?? "voice not set"}`;
+  }
+  updateButtons();
+  context.subscriptions.push(voices.onDidChange(updateButtons));
 
+  // Choosing a provider continues with its voice list: a voice profile is always provider + voice
   context.subscriptions.push(
-    vscode.commands.registerCommand("speechmarkdown.selectTTSProvider", async () => {
-      const currentId = getProviderId();
-      const quickPickItems = providers.map(p => ({ label: p.label, description: p.value }));
-      const selection = await vscode.window.showQuickPick(quickPickItems, { placeHolder: "Select TTS Provider" });
-      if (selection) {
-        const selectedProvider = providers.find(p => p.label === selection.label);
-        if (selectedProvider && selectedProvider.value !== currentId) {
-          await setProviderId(selectedProvider.value);
-          await updateProviderButton();
-          await updateVoiceButton();
-          vscode.window.showInformationMessage(`TTS provider set to ${selectedProvider.label}`);
-        }
-      }
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand("speechmarkdown.listVoices", async () => {
-      const config = vscode.workspace.getConfiguration("speechmarkdown");
-      const providerId = getProviderId();
-      const client = await getTTSClient(providerId, config);
-      if (!client) {
-        await updateProviderButton();
-        await updateVoiceButton();
-        return;
-      }
-      try {
-        const voices = await client.getVoices();
-        if (!voices || voices.length === 0) {
-          vscode.window.showInformationMessage("No voices found for this provider.");
-          return;
-        }
-        const items: vscode.QuickPickItem[] = voices.map((v: any) => ({
-          label: v.name,
-          value: v.id,
-          description: v.lang || v.language || ''
-        }));
-        const selection = await vscode.window.showQuickPick(items, { placeHolder: "Available Voices" });
-        if (selection) {
-          const selected = voices.find((v: { name: string; }) => v.name === selection.label);
-          if (selected) {
-            await setVoiceId(selected.id,selected.name);
-            await updateVoiceButton();
-            console.log(`Voice set to ${selected.name} with id ${selected.id} for ${providerId}`);
-            vscode.window.showInformationMessage(`Voice set to ${selected.name} for ${providerId}`);
-          }
-        }
-      } catch (err: any) {
-        vscode.window.showErrorMessage(`Error fetching voices: ${err.message}`);
-      }
-    })
+    vscode.commands.registerCommand("speechmarkdown.selectTTSProvider", () => voices.chooseVoice()),
+    vscode.commands.registerCommand("speechmarkdown.listVoices", () => voices.chooseVoice(voices.profile()?.provider)),
+    vscode.commands.registerCommand("speechmarkdown.addVoice", () => voices.chooseVoice(undefined, true)),
+    vscode.commands.registerCommand("speechmarkdown.removeVoice", () => voices.removeVoice()),
+    vscode.commands.registerCommand("speechmarkdown.setCredentials", () => voices.setCredentials()),
+    vscode.commands.registerCommand("speechmarkdown.importCredentials", () => voices.importKeys())
   );
 
   function getTimestamp(): string {
@@ -241,9 +145,11 @@ export function activate(context: vscode.ExtensionContext) {
 
   async function speakWithTTS(text: string) {
     const config = vscode.workspace.getConfiguration("speechmarkdown");
-    const providerId = getProviderId();
-    const client = await getTTSClient(providerId, config);
-    if (!client) return;
+    const profile = voices.profile();
+    if (!profile) {
+      vscode.window.showErrorMessage("No voice selected. Use \"Select TTS Provider\" first.");
+      return;
+    }
 
     try {
       const editor = vscode.window.activeTextEditor;
@@ -259,177 +165,27 @@ export function activate(context: vscode.ExtensionContext) {
       const fileExtension = editor && editor.document.uri.fsPath
         ? path.extname(editor.document.uri.fsPath).toLowerCase()
         : "";
-      // Log extension so it's available for debugging and to avoid unused-variable errors
-      console.log(`Current file extension: ${fileExtension}`);
-      
+
       const configOutDir = config.get<string>("outputDir")?.trim();
       const resolvedConfigOutDir = configOutDir ? resolvePath(configOutDir) : null;
-      console.log(`Document directory: ${baseDirectory}`, `document base name: ${baseName}`, `config output dir: ${configOutDir}`, `resolved config dir: ${resolvedConfigOutDir}`);
 
-      const fileName = `${providerId.replace(/\s+/g, "")}_${baseName}_${getTimestamp()}.mp3`;
+      const fileName = `${profile.provider.replace(/s+/g, "")}_${baseName}_${getTimestamp()}.mp3`;
       const outDir = path.resolve(resolvedConfigOutDir || baseDirectory, tts_out_dir);
 
-      const synthOptions = fileExtension === ".ssml" ? { rawSSML: true } : { useSpeechMarkdown: true };
+      // .ssml files go to the provider unchanged, everything else is converted from Speech Markdown
+      const result = await voices.tts.synth(profile, text, fileExtension === ".ssml");
       fs.mkdirSync(outDir, { recursive: true });
       const fullPath = path.join(outDir, fileName);
-      console.log(`Saving TTS output to: ${fullPath}, synthOptions:`, synthOptions);
-      await client.synthToFile(text, fullPath, "mp3", synthOptions);
+      fs.writeFileSync(fullPath, result.bytes);
       vscode.window.showInformationMessage(`Saved audio: ${fullPath}`);
-      await client.speak({filename : fullPath});
+      await play(fullPath);
     } catch (err: any) {
-      vscode.window.showErrorMessage(`TTS/Playback Error: ${err.message}`);
+      if (err instanceof CredentialsError) { void voices.showError(err); }
+      else { vscode.window.showErrorMessage(`TTS/Playback Error: ${err.message}`); }
       console.error(err);
     }
   }
 
-  async function getTTSClient(providerId: string, config: vscode.WorkspaceConfiguration): Promise<any> {  
-    console.log(`Initializing TTS client for provider: ${providerId}`);
-
-    if (!providerId) {
-      vscode.window.showErrorMessage("Invalid TTS provider.");
-      return null;
-    }
-
-    let opts: any = {};
-    switch (providerId) {
-      case "polly":
-        opts = {
-          accessKeyId: config.get<string>(`${providerId}.accessKeyId`),
-          secretAccessKey: config.get<string>(`${providerId}.secretAccessKey`),
-          region: config.get<string>(`${providerId}.region`) || "us-east-1",
-        };
-        if (!opts.accessKeyId || !opts.secretAccessKey) {
-          vscode.window.showErrorMessage("Missing Amazon Polly credentials.");
-          return null;
-        }
-        break;
-
-      case "elevenlabs":
-        const elevenKey = config.get<string>(`${providerId}.apiKey`);
-        if (!elevenKey) {
-          vscode.window.showErrorMessage("Missing ElevenLabs API key.");
-          return null;
-        }
-        opts = { 
-          apiKey: elevenKey,
-          properties: {
-            model: config.get<string>(`${providerId}.model`)
-          }
-        };
-
-        break;
-
-      case "openai":
-        opts = {
-          apiKey: config.get<string>(`${providerId}.apiKey`),
-          model: config.get<string>(`${providerId}.model`)
-        };
-        if (!opts.apiKey) {
-          vscode.window.showErrorMessage("Missing OpenAI API key.");
-          return null;
-        }
-        break;
-
-      case "azure":
-        opts = {
-          subscriptionKey: config.get<string>(`${providerId}.subscriptionKey`),
-          region: config.get<string>(`${providerId}.region`) || "eastus",
-        };
-        if (!opts.subscriptionKey) {
-          vscode.window.showErrorMessage("Missing Azure subscription key.");
-          return null;
-        }
-        break;
-
-      case "google":
-        opts = {
-          keyFile: config.get<string>(`${providerId}.keyFilePath`),
-        };
-        if (!opts.keyFile) {
-          vscode.window.showErrorMessage("Missing Google key file path.");
-          return null;
-        }
-        break;
-
-      case "playht":
-        opts = {
-          apiKey: config.get<string>(`${providerId}.apiKey`),
-          userId: config.get<string>(`${providerId}.userId`),
-        };
-        if (!opts.apiKey || !opts.userId) {
-          vscode.window.showErrorMessage("Missing PlayHT API key or User ID.");
-          return null;
-        }
-        break;
-
-      case "watson":
-        opts = {
-          apiKey: config.get<string>(`${providerId}.apiKey`),
-          region: config.get<string>(`${providerId}.region`),
-          instanceId: config.get<string>(`${providerId}.instanceId`),
-        };
-        if (!opts.apiKey || !opts.region || !opts.instanceId) {
-          vscode.window.showErrorMessage("Missing IBM Watson config.");
-          return null;
-        }
-        break;
-
-      case "witai":
-        opts = { 
-          token: config.get<string>(`${providerId}.token`), 
-        };
-        if (!opts.token) {
-          vscode.window.showErrorMessage("Missing WitAI token.");
-          return null;
-        }
-        break;
-
-      case "sapi":
-        /*
-        if (process.platform !== "win32") {
-          vscode.window.showErrorMessage("SAPI is only supported on Windows.");
-          return null;
-        }*/
-        break;
-
-      case "espeak":
-        break;
-
-      case "espeak-wasm":
-        break;
-
-      case "sherpaonnx":
-        opts = {
-          modelPath: config.get<string>(`${providerId}.modelPath`),
-          token: config.get<string>(`${providerId}.token`)
-        };
-        if (!opts.modelPath || !opts.token) {
-          vscode.window.showErrorMessage("Missing SherpaONNX config.");
-          return null;
-        }
-        break;
-
-      default:
-        opts = {};
-    }
-
-    try {
-      opts["voice"]=getVoiceId();
-      console.log(`Creating TTS client for ${providerId} with options:`, opts);
-      const client = createTTSClient(providerId as any, opts);
-      if (client.checkCredentialsDetailed) {
-        const res = await client.checkCredentialsDetailed();
-        if (!res.success) {
-          vscode.window.showErrorMessage(`${providerId} Error: ${res.error}`);
-          return null;
-        }
-      }
-      if (client.setVoice && opts.voice) client.setVoice(opts.voice);
-      if (client.setModel && opts.model) client.setModel(opts.model);
-      return client;
-    } catch (err: any) {
-      vscode.window.showErrorMessage(`TTS init failed: ${err.message}`);
-      return null;
-    }
-  }
+  // Lets other extensions (e.g. Prosody Eye) announce the active TTS provider for diagnostics
+  return languageApi;
 }

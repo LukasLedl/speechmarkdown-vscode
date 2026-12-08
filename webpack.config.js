@@ -41,6 +41,22 @@ const config = {
         ]
       }
     ]
-  }
+  },
+  plugins: [
+    {
+      // Eye tracking: lamejs (LGPL-3.0) converts WAV output (e.g. SAPI) to MP3. It is shipped unchanged as a
+      // separate file and loaded at runtime instead of being bundled.
+      apply(compiler) {
+        compiler.hooks.afterEmit.tap('CopyLamejs', () => {
+          const fs = require('fs');
+          const dir = path.resolve(__dirname, 'dist', 'lamejs');
+          fs.mkdirSync(dir, { recursive: true });
+          for (const f of ['lame.min.js', 'LICENSE']) {
+            fs.copyFileSync(path.resolve(__dirname, 'node_modules', 'lamejs', f), path.join(dir, f));
+          }
+        });
+      }
+    }
+  ]
 };
 module.exports = config;
